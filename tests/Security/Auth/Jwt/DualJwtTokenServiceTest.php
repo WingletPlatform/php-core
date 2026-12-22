@@ -296,7 +296,7 @@ final class DualJwtTokenServiceTest extends TestCase
             'iat' => $now,
             'exp' => $now + 300,
             'sub' => '42',
-            'sid' => 'session-guid-01',
+            'sid' => '0199f0a0-4d42-7abc-8def-0123456789ab',
             'session_version' => 1,
             'token_context' => 'global',
             'acr' => 'urn:winglet:acr:authenticated',
@@ -305,6 +305,9 @@ final class DualJwtTokenServiceTest extends TestCase
         ], $claims);
         if (($payload['identity_type'] ?? null) === 'service') {
             unset($payload['acr'], $payload['auth_time']);
+            if ($payload['sid'] === null) {
+                unset($payload['sid']);
+            }
         }
         $input = $this->base64Url(json_encode($header, JSON_THROW_ON_ERROR)) . '.'
             . $this->base64Url(json_encode($payload, JSON_THROW_ON_ERROR));

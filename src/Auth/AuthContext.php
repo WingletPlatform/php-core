@@ -184,7 +184,7 @@ final class AuthContext
     {
         $subject = $this->rawPayload['sid'] ?? null;
         if (is_string($subject) && $subject !== '') {
-            return $subject;
+            return $this->tokenProfile === 'canonical_v1' ? strtolower($subject) : $subject;
         }
 
         return $this->sessionId === null ? null : (string)$this->sessionId;

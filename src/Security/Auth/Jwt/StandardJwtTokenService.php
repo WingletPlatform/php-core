@@ -7,6 +7,7 @@ use DateTimeImmutable;
 use Psr\Log\LoggerInterface;
 use Winglet\Core\Auth\AuthContext;
 use Winglet\Core\Support\Config;
+use Winglet\Core\Security\AccessControl\PrivilegeMatcher;
 
 final class StandardJwtTokenService implements JwtTokenServiceInterface
 {
@@ -20,9 +21,19 @@ final class StandardJwtTokenService implements JwtTokenServiceInterface
     public function parseAndValidate(string $token): AuthContext
     {
         $cfg = (array)$this->config->get('authentication.jwt.standard', []);
-        [$header, $payload, $signature, $input] = $this->decodeJwt($token);
+        [$header, $payload, $signature, $input, $headerJson, $payloadJson] = $this->decodeJwt($token);
+        // The JOSE header selects the profile, so reject an ambiguous discriminator.
+        $this->requireUniqueJsonMembers($headerJson);
 
         if (($header['typ'] ?? null) === 'winglet+jwt') {
+            if (strlen($token) > 16384) {
+                throw TokenException::invalidToken('Token is too large');
+            }
+            $this->requireUniqueJsonMembers($payloadJson, ignoreRootCase: true);
+            $wirePayload = json_decode($payloadJson);
+            if (!$wirePayload instanceof \stdClass || !is_array($wirePayload->privileges ?? null)) {
+                throw TokenException::invalidData('Invalid privileges');
+            }
             return $this->canonical($header, $payload, $signature, $input, $cfg);
         }
 
@@ -51,14 +62,18 @@ final class StandardJwtTokenService implements JwtTokenServiceInterface
         }
 
         $this->verify('RS256', $kid, $cfg, $input, $sig, true);
+        if (array_key_exists('aud', $p)) {
+            throw TokenException::invalidData('Canonical JWT does not define aud');
+        }
         $iat = $this->date($p, 'iat');
         $exp = $this->date($p, 'exp');
+        $now = time();
 
-        if ($exp + 60 < time()) {
+        if ($exp < $now - 60) {
             throw TokenException::expired('Token expired');
         }
 
-        if ($iat > time() + 60) {
+        if ($iat > $now + 60) {
             throw TokenException::invalidToken('iat is in the future');
         }
 
@@ -66,22 +81,29 @@ final class StandardJwtTokenService implements JwtTokenServiceInterface
             throw TokenException::invalidToken('Invalid lifetime');
         }
 
+        if (array_key_exists('nbf', $p)) {
+            $notBefore = $this->date($p, 'nbf');
+            if ($notBefore > $now + 60 || $notBefore > $exp) {
+                throw TokenException::invalidToken('Token not active yet');
+            }
+        }
+
         $type = $p['identity_type'] ?? null;
         if ($type !== null && !is_string($type)) {
             throw TokenException::invalidData('Invalid identity_type');
         }
 
-        $sessionSubject = $p['sid'] ?? null;
-        if ($sessionSubject === null && $type !== 'service') {
+        if (array_key_exists('sid', $p)) {
+            $sessionSubject = $p['sid'];
+            if (!is_string($sessionSubject)
+                || preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD', $sessionSubject) !== 1
+                || $sessionSubject === '00000000-0000-0000-0000-000000000000') {
+                throw TokenException::invalidData('Invalid sid');
+            }
+        } elseif ($type !== 'service') {
             throw TokenException::invalidData('Invalid sid');
         }
 
-        if ($sessionSubject !== null && !is_string($sessionSubject)) {
-            throw TokenException::invalidData('Invalid sid');
-        }
-
-        $sessionSubject = $sessionSubject === null ? null : $this->sessionSubject($sessionSubject);
-        $sid = $sessionSubject === null ? null : $this->numericSessionId($sessionSubject);
         $version = $this->integer($p, 'session_version');
 
         $scope = $p['token_context'] ?? null;
@@ -99,19 +121,11 @@ final class StandardJwtTokenService implements JwtTokenServiceInterface
         }
 
         $privileges = [];
-        if (array_is_list($p['privileges'])) {
-            $validPrivileges = true;
-            foreach ($p['privileges'] as $v) {
-                if (!is_string($v) || $v === '') {
-                    $validPrivileges = false;
-                    break;
-                }
-
-                $privileges[] = $v;
+        foreach ($p['privileges'] as $privilege) {
+            if (!is_string($privilege) || !PrivilegeMatcher::isValidGrant($privilege)) {
+                throw TokenException::invalidData('Invalid privileges');
             }
-            if (!$validPrivileges) {
-                $privileges = [];
-            }
+            $privileges[] = $privilege;
         }
 
         $sub = $p['sub'] ?? null;
@@ -157,7 +171,7 @@ final class StandardJwtTokenService implements JwtTokenServiceInterface
         return new AuthContext(
             $sub !== null,
             $this->subjectId($actor ?? $caller),
-            $sid,
+            null,
             $version,
             null,
             [],
@@ -323,7 +337,37 @@ final class StandardJwtTokenService implements JwtTokenServiceInterface
             throw TokenException::invalidData('Invalid JSON in token');
         }
 
-        return [$header, $payload, $s, $parts[0] . '.' . $parts[1]];
+        return [$header, $payload, $s, $parts[0] . '.' . $parts[1], $h, $p];
+    }
+
+    /** Reject repeated member names before the lossy associative projection is trusted. */
+    private function requireUniqueJsonMembers(string $json, bool $ignoreRootCase = false): void
+    {
+        // decodeJwt has already checked JSON syntax. Tokenize entire string literals
+        // so an escaped quote or colon inside a value cannot be mistaken for a key.
+        if (preg_match_all('/"(?:[^"\\\\]|\\\\.)*"|[{}\[\]:,]/s', $json, $matches) === false) {
+            throw TokenException::invalidData('Invalid JSON in token');
+        }
+        $members = [];
+        foreach ($matches[0] as $index => $token) {
+            if ($token === '{' || $token === '[') {
+                $members[] = [];
+            } elseif ($token === '}' || $token === ']') {
+                array_pop($members);
+            } elseif ($token[0] === '"' && ($matches[0][$index + 1] ?? null) === ':') {
+                $key = json_decode($token);
+                $level = count($members) - 1;
+                if (!is_string($key)) {
+                    throw TokenException::invalidData('Invalid JSON in token');
+                }
+                // Top-level canonical claims are also consumed by case-insensitive .NET claim lookups.
+                $key = $ignoreRootCase && $level === 0 ? strtolower($key) : $key;
+                if (isset($members[$level][$key])) {
+                    throw TokenException::invalidData('Ambiguous JSON in token');
+                }
+                $members[$level][$key] = true;
+            }
+        }
     }
 
     private function b64(string $v): string
@@ -378,25 +422,6 @@ final class StandardJwtTokenService implements JwtTokenServiceInterface
         }
 
         return $v;
-    }
-
-    private function sessionSubject(string $v): string
-    {
-        if ($v === '' || strlen($v) > 128) {
-            throw TokenException::invalidData('Invalid sid');
-        }
-
-        return $v;
-    }
-
-    private function numericSessionId(string $v): ?int
-    {
-        if (preg_match('/^[1-9]\d*$/D', $v) !== 1 || strlen($v) > strlen((string)PHP_INT_MAX)) {
-            return null;
-        }
-
-        $id = (int)$v;
-        return $id > 0 ? $id : null;
     }
 
     private function integer(array $p, string $n, bool $optional = false): ?int

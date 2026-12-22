@@ -17,7 +17,7 @@ The package requires Doctrine ORM, Monolog, PSR cache/container/logging interfac
 
 ## Installation
 
-Packagist currently lists `winglet/core` at `v0.13.0-RC4`, with MIT license metadata and this GitHub repository as its source. That release points to the RC4 tag and does not include subsequent commits on `main`. Packagist's `dev-main` metadata currently points to commit `0ea7644`, while GitHub `main` is at `2f070d9`. For the latest untagged `main` commit, add the GitHub VCS repository to the consuming application's `composer.json`:
+The package is published on [Packagist as `winglet/core`](https://packagist.org/packages/winglet/core). Use a tagged Core release for normal application dependencies; consult Packagist for available versions. Packagist metadata may lag behind GitHub `main`. For the latest untagged `main` commit, add the GitHub VCS repository to the consuming application's `composer.json`:
 
 ```json
 {

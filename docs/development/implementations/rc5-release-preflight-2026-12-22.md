@@ -33,7 +33,7 @@ This command was not run. The workflow validates that `main` remains at the comm
 
 The root `LICENSE` file contains the MIT license and retains its existing `Copyright 2026 Eventteri Oy` notice. `composer.json` declares SPDX identifier `MIT`, and the current Packagist listing reports MIT. The release workflow checks that the package license is non-empty and not `proprietary`; this precondition is met. No licensing text, copyright, Composer metadata, or release guard was changed.
 
-Core RC4's direct dependency on Symfony Cache is `^8.2`. Consumer applications that pin Symfony Cache 7.x may need to update their own dependency constraints as part of adopting this Core line. No PHP minimum, public API, database policy, or authentication behavior change is proposed by this documentation-only preflight.
+The RC5 candidate's direct dependency on Symfony Cache is `^8.2`. Consumer applications that pin Symfony Cache 7.x may need to update their own dependency constraints as part of adopting this Core line. No PHP minimum, public API, database policy, or authentication behavior change is proposed by this documentation-only preflight.
 
 ## Readiness
 

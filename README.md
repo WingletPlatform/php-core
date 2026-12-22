@@ -17,7 +17,7 @@ The package requires Doctrine ORM, Monolog, PSR cache/container/logging interfac
 
 ## Installation
 
-`winglet/core` exists on Packagist, but the listing currently describes v0.12.2, requires PHP `^8.4`, and links to the older Bitbucket repository. It does not reflect this repository's current PHP 8.5 GitHub source. For the current `main` branch, add the GitHub VCS repository to the consuming application's `composer.json`:
+The package is published on [Packagist as `winglet/core`](https://packagist.org/packages/winglet/core). Use a tagged Core release for normal application dependencies; consult Packagist for available versions. Packagist metadata may lag behind GitHub `main`. For the latest untagged `main` commit, add the GitHub VCS repository to the consuming application's `composer.json`:
 
 ```json
 {
@@ -127,19 +127,13 @@ GitHub Actions CI runs on pushes to `main`, version tags matching `v*`, and pull
 
 The separate **Prepare Core release tag** workflow is manually dispatched from `main`. It accepts strict `vX.Y.Z` versions and `-alpha.N`, `-beta.N`, or `-rc.N` prerelease suffixes. It resolves the current `main` commit, runs both complete CI jobs on that exact commit (including the HTTP/CORS smoke with Base RC4), and only then creates a new version tag. It refuses an existing tag, a changed `main` HEAD, and a package manifest that still declares `proprietary`. The tag creation uses the workflow token; GitHub suppresses new workflow runs triggered by that token-created tag, so the release workflow's gates are the verification evidence for that commit. Preparing this workflow does not mean a release or Packagist publication has occurred.
 
-Before making a package available to the public, the repository owner must resolve the current licensing readiness issue: `composer.json` declares `"license": "proprietary"` and this checkout has no root `LICENSE` file. No license permission is inferred here. The release tag job fails closed while the manifest remains proprietary; the owner must confirm distribution rights and update the package license metadata before a release can proceed.
+The release tag workflow requires a non-empty package license other than `proprietary`. The current Composer manifest declares MIT, and the repository contains the matching root `LICENSE` file. The workflow does not modify license terms or publish a GitHub Release.
 
-One-time Packagist setup, after licensing is resolved:
-
-1. Manually submit [https://github.com/WingletPlatform/php-core](https://github.com/WingletPlatform/php-core) at [Packagist.org](https://packagist.org).
-2. Confirm Packagist identifies the package as `winglet/core`.
-3. Configure the Packagist GitHub integration/webhook for automatic updates when repository tags are created.
-
-Packagist recognizes the new version through its configured GitHub integration. This process does not upload a release archive to Packagist and does not require inventing or storing a Packagist API token.
+The Packagist package is already registered and currently resolves to the GitHub repository. An active Packagist webhook is configured for repository push events. After a release tag is created, verify that Packagist lists the new version; use Packagist's normal update action if the webhook has not refreshed the listing. Do not store Packagist credentials in this repository.
 
 ## License
 
-The Composer manifest declares the package as `proprietary`, and this checkout contains no root `LICENSE` file. Treat reuse and redistribution rights as requiring confirmation from the repository owner; this README does not infer an open-source license.
+Winglet.PHP Core is distributed under the MIT License. See the root [`LICENSE`](LICENSE) file. `composer.json` declares the SPDX license identifier `MIT`. The license notice retains its existing copyright attribution to Eventteri Oy.
 
 ## Further reading
 

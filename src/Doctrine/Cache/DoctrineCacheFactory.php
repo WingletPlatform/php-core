@@ -41,7 +41,7 @@ final class DoctrineCacheFactory
                 $purpose
             ),
             'array' => new ArrayAdapter(defaultLifetime: (int)$cacheConfig['default_ttl']),
-            'none' => new ArrayAdapter(storeSerialized: false),
+            'none' => new ArrayAdapter(deepClone: false),
             default => throw new ConfigurationException(sprintf(
                 'Unsupported Doctrine cache driver "%s" for "%s".',
                 $cacheConfig['driver'],

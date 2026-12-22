@@ -27,6 +27,27 @@ final class DoctrineCacheFactoryTest extends TestCase
         $this->assertInstanceOf(ArrayAdapter::class, $cache);
     }
 
+    public function testNoneCacheDriverKeepsValuesWithoutDeepCloning(): void
+    {
+        $config = $this->makeConfig([
+            'doctrine' => [
+                'cache' => [
+                    'metadata' => 'none',
+                ],
+            ],
+        ]);
+        $cache = DoctrineCacheFactory::createPsr6Cache($config, sys_get_temp_dir(), 'metadata');
+        $value = (object)['state' => 'before'];
+        $item = $cache->getItem('mutable-value');
+        $item->set($value);
+        $cache->save($item);
+
+        $value->state = 'after';
+
+        $this->assertInstanceOf(ArrayAdapter::class, $cache);
+        $this->assertSame('after', $cache->getItem('mutable-value')->get()->state);
+    }
+
     public function testCreatesFilesystemAdapterAndDirectory(): void
     {
         $basePath = sys_get_temp_dir() . '/winglet_cache_factory_' . bin2hex(random_bytes(4));

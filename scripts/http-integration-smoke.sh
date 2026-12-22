@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-IMAGE=${WINGLET_BASE_IMAGE:-akikettu/wingletbase:v0.4.0-RC3}
-SCRIPT_VERSION=1.2.0
+IMAGE=${WINGLET_BASE_IMAGE:-akikettu/wingletbase@sha256:43ed4b43f06ebdbf7cf83a827fd16c064e3a9d55fd98a6f53e131f78c30f98b2}
+EXPECTED_PHP_VERSION=8.5.14
+SCRIPT_VERSION=1.3.0
 SIMPLEXML_MODE=
 for argument in "$@"; do
     case "$argument" in
@@ -128,6 +129,12 @@ final class SmokeController extends AbstractController
     {
         return ['method' => $request->method];
     }
+
+    #[Route('/smoke/runtime')]
+    public function runtime(): array
+    {
+        return ['php_version' => PHP_VERSION, 'sapi' => PHP_SAPI];
+    }
 }
 PHP
 
@@ -220,7 +227,7 @@ start_server() {
         "$IMAGE" sh -ec '/usr/local/bin/setup-runtime-dirs && php /tmp/build-routes.php && touch /var/www/var/.routes-ready && exec /usr/local/bin/start-services' >/dev/null; then
         fail "Docker rejected creation or startup of the Base container '$CONTAINER_NAME'; see the Docker error above."
     fi
-    docker exec "$CONTAINER_NAME" php -v
+    docker exec "$CONTAINER_NAME" php -r 'if (PHP_VERSION !== $argv[1]) { fwrite(STDERR, "Expected PHP {$argv[1]}, got " . PHP_VERSION . "\n"); exit(1); } echo "CLI PHP ", PHP_VERSION, "\n";' "$EXPECTED_PHP_VERSION" || fail "Base image CLI PHP version does not match $EXPECTED_PHP_VERSION."
     docker image inspect --format 'Base image reference={{.RepoTags}} image_id={{.Id}} repo_digests={{json .RepoDigests}}' "$IMAGE"
 
     local port_attempt inspection container_state container_exit_code container_state_error host_ip routes_ready
@@ -287,6 +294,9 @@ request route GET /smoke/42 200
 grep -Fq '"route":"matched"' "$WORK_ROOT/http/route.body" || fail 'Route response body did not identify matched route.'
 grep -Fq '"id":"42"' "$WORK_ROOT/http/route.body" || fail 'Route parameter was not passed to the controller.'
 header_absent route Access-Control-Allow-Origin
+request runtime GET /smoke/runtime 200
+grep -Fq '"php_version":"8.5.14"' "$WORK_ROOT/http/runtime.body" || fail 'Apache PHP runtime version did not match 8.5.14.'
+grep -Fq '"sapi":"apache2handler"' "$WORK_ROOT/http/runtime.body" || fail 'HTTP smoke did not run through Apache PHP.'
 request error GET /smoke/error 500
 grep -Fq '"error":"ServerError"' "$WORK_ROOT/http/error.body" || fail 'Unhandled exception was not converted to the generic 500 response.'
 header_absent error Access-Control-Allow-Origin

@@ -22,7 +22,7 @@ jobs:
       - name: Set up PHP 8.5
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.5'
+          php-version: '8.5.14'
           extensions: openssl, pdo
           tools: composer:v2
           coverage: none

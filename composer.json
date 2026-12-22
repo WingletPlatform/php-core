@@ -23,18 +23,18 @@
     "php": ">=8.5 <8.6",
     "ext-openssl": "*",
     "ext-pdo": "*",
-    "doctrine/orm": "^3.6",
-    "monolog/monolog": "^3.10",
+    "doctrine/orm": "^3.8",
+    "monolog/monolog": "^3.14",
     "psr/cache": "^3.0",
     "psr/container": "^2.0",
     "psr/log": "^3.0",
     "psr/simple-cache": "^3.0",
-    "symfony/cache": "^7.4"
+    "symfony/cache": "^8.2"
   },
   "require-dev": {
-    "phpstan/phpstan": "^2.2",
-    "phpunit/phpunit": "^12.5",
-    "rector/rector": "^2.5",
+    "phpstan/phpstan": "^2.4",
+    "phpunit/phpunit": "^13.5",
+    "rector/rector": "^2.9",
     "squizlabs/php_codesniffer": "^4.0"
   },
   "autoload": {

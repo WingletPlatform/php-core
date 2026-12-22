@@ -80,7 +80,7 @@ jobs:
       - name: Set up PHP 8.5
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.5'
+          php-version: '8.5.14'
           extensions: openssl, pdo
           tools: composer:v2
           coverage: none
@@ -115,13 +115,13 @@ jobs:
         run: composer phpunit
 
   http-cors-smoke:
-    name: Base RC3 and Core HTTP-CORS smoke
+    name: Base RC4 and Core HTTP-CORS smoke
     needs: resolve-release
     runs-on: ubuntu-latest
     permissions:
       contents: read
     env:
-      WINGLET_BASE_IMAGE: akikettu/wingletbase:v0.4.0-RC3
+      WINGLET_BASE_IMAGE: akikettu/wingletbase@sha256:43ed4b43f06ebdbf7cf83a827fd16c064e3a9d55fd98a6f53e131f78c30f98b2
     steps:
       - name: Check out exact release commit
         uses: actions/checkout@v5
